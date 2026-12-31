@@ -453,6 +453,98 @@ final class ScanStore {
         }
     }
 
+    struct StorageSummary: Sendable, Equatable {
+        let scansBytes: Int64
+        let cacheBytes: Int64
+        var totalBytes: Int64 { scansBytes + cacheBytes }
+    }
+
+    /// Computes local disk space used by saved scans and cleanable caches/exports.
+    func storageSummary() async -> StorageSummary {
+        let scansDir = folder
+        let exportsDir = Self.exports
+        let recordingDir = URL.cachesDirectory.appending(path: "Recording", directoryHint: .isDirectory)
+        return await Task.detached(priority: .utility) {
+            let fm = FileManager.default
+            var scansTotal: Int64 = 0
+            var cacheTotal: Int64 = ScanFiles.directoryBytes(at: exportsDir, fileManager: fm)
+                + ScanFiles.directoryBytes(at: recordingDir, fileManager: fm)
+            if let tmpItems = try? fm.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: nil) {
+                for item in tmpItems where item.lastPathComponent.hasPrefix("face-scan-") {
+                    cacheTotal += ScanFiles.directoryBytes(at: item, fileManager: fm)
+                }
+            }
+            if let items = try? fm.contentsOfDirectory(at: scansDir, includingPropertiesForKeys: nil) {
+                for item in items {
+                    let bytes = ScanFiles.directoryBytes(at: item, fileManager: fm)
+                    if ScanFiles.isCachedReport(item.lastPathComponent) {
+                        cacheTotal += bytes
+                    } else {
+                        scansTotal += bytes
+                    }
+                }
+            }
+            return StorageSummary(scansBytes: scansTotal, cacheBytes: cacheTotal)
+        }.value
+    }
+
+    /// Removes temporary exports, trace recordings, and cached measurement reports without touching saved scans or settings.
+    func cleanCache() {
+        reports = [:]
+        thumbnails = [:]
+        ScanRecorder.removeOldRecording()
+        do {
+            try Self.remove(Self.exports)
+            let temporary = try FileManager.default.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: nil)
+            for url in temporary where url.lastPathComponent.hasPrefix("face-scan-") { try Self.remove(url) }
+            try ScanFiles.removeContents(of: folder, matching: ScanFiles.isCachedReport)
+        } catch {
+            errorMessage = "Some cached files could not be cleaned: \(error.localizedDescription)"
+        }
+    }
+
+    /// Deletes all saved 3D scans, photos, cached reports, and the active goal/reminder while keeping profile and preferences.
+    func deleteAllScans() {
+        GoalReminder.cancel()
+        ScanRecorder.removeOldRecording()
+        scans = []
+        goal = nil
+        reports = [:]
+        thumbnails = [:]
+        do {
+            try ScanFiles.removeContents(of: folder) { name in
+                ScanFiles.isScanFile(name) || name == goalURL.lastPathComponent
+            }
+            try Self.remove(Self.exports)
+            let temporary = try FileManager.default.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: nil)
+            for url in temporary where url.lastPathComponent.hasPrefix("face-scan-") { try Self.remove(url) }
+        } catch {
+            errorMessage = "Some scan files could not be deleted: \(error.localizedDescription)"
+        }
+    }
+
+    /// Permanently erases all scans, photos, profile facts, goals, habits, camera calibration, exports, and app preferences.
+    func resetAllData() {
+        GoalReminder.cancel()
+        ScanRecorder.removeOldRecording()
+        scans = []
+        person = PersonFacts()
+        goal = nil
+        reports = [:]
+        thumbnails = [:]
+        for key in ScanFiles.preferenceKeys {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        do {
+            try ScanFiles.removeContents(of: folder)
+            try Self.remove(Self.exports)
+            let temporary = try FileManager.default.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: nil)
+            for url in temporary where url.lastPathComponent.hasPrefix("face-scan-") { try Self.remove(url) }
+        } catch {
+            errorMessage = "Some data could not be removed: \(error.localizedDescription)"
+        }
+    }
+
     /// With `-trace`, writes the measurements of the newest scan to the console.
     func traceNewestReport() async {
         guard CommandLine.arguments.contains("-trace"), let scan = scans.first else { return }

@@ -9,7 +9,7 @@
 [![iOS 18+](https://img.shields.io/badge/iOS-18%2B-0f172a?style=flat-square&logo=apple)](project.yml)
 [![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20SwiftPM-f05138?style=flat-square&logo=swift&logoColor=white)](Package.swift)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-10b981?style=flat-square)](Package.swift)
-[![Tests](https://img.shields.io/badge/tests-139%20passing-3b82f6?style=flat-square)](Tests/FaceCoreTests)
+[![Tests](https://img.shields.io/badge/tests-141%20passing-3b82f6?style=flat-square)](Tests/FaceCoreTests)
 [![On-Device](https://img.shields.io/badge/privacy-100%25%20on--device-06b6d4?style=flat-square)](#privacy)
 
 <br />
@@ -73,7 +73,7 @@ The entire geometry, measurement, calibration, hair, glasses, plan, health score
 swift test
 ```
 
-For release-mode verification of all 139 tests across 16 suites:
+For release-mode verification of all 141 tests across 16 suites:
 
 ```bash
 swift test -c release
@@ -85,7 +85,7 @@ swift test -c release
 face-scan/
 ├── App/                  # SwiftUI views, ARKit capture, SceneKit 3D previews, OnDeviceCoach
 ├── Sources/FaceCore/     # Pure-Swift 3D reconstruction, measurements, glasses/hair, FacePlan, AIBrief
-├── Tests/FaceCoreTests/  # 139 Swift Testing unit tests across 16 suites
+├── Tests/FaceCoreTests/  # 141 Swift Testing unit tests across 16 suites
 ├── assets/               # README icon and hero visual
 ├── Package.swift         # FaceCore SwiftPM manifest (zero external dependencies)
 └── project.yml           # XcodeGen specification for FaceScan.app
@@ -96,6 +96,7 @@ face-scan/
 - All depth fusion, measurements, skin maps, and on-device AI queries run **100% locally on your iPhone**.
 - Zero analytics, zero crash-reporting SDKs, zero network calls, and zero third-party dependencies.
 - Exported AI briefs (`Markdown` / `JSON`) contain only numeric measurements, margins, and caveats — never photos or personal identifiers.
+- Open **About you → Data & storage** at any time to clean temporary cache/exports, delete all scans, or completely reset the app and erase all local data.
 
 ## Disclaimer
 

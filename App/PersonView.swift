@@ -43,6 +43,10 @@ struct PersonView: View {
     @State private var facts = PersonFacts()
     @State private var isHeightValid = true
     @State private var isLoaded = false
+    @State private var storage = ScanStore.StorageSummary(scansBytes: 0, cacheBytes: 0)
+    @State private var cleanedFeedback = false
+    @State private var confirmsDeleteScans = false
+    @State private var confirmsResetAll = false
 
     var body: some View {
         let year = Calendar.current.component(.year, from: .now)
@@ -63,6 +67,44 @@ struct PersonView: View {
                     Section {
                         NumberRow(title: "Height", unit: "cm", limits: PersonFacts.heights, value: $facts.height, isValid: $isHeightValid)
                     } footer: { Text("Used to calculate which weight change other people notice in a face. You enter your weight with each scan.") }
+                    Section {
+                        LabeledContent("Saved scans", value: "\(store.scans.count)")
+                        LabeledContent("Storage on iPhone", value: ByteCountFormatter.string(fromByteCount: storage.totalBytes, countStyle: .file))
+                        Button {
+                            store.cleanCache()
+                            cleanedFeedback = true
+                            Task {
+                                storage = await store.storageSummary()
+                                try? await Task.sleep(for: .seconds(2))
+                                cleanedFeedback = false
+                            }
+                        } label: {
+                            let label: String = if cleanedFeedback {
+                                "Cache cleaned"
+                            } else if storage.cacheBytes > 0 {
+                                "Clean cache & exports (\(ByteCountFormatter.string(fromByteCount: storage.cacheBytes, countStyle: .file)))"
+                            } else {
+                                "Cache is clean"
+                            }
+                            Label(label, systemImage: cleanedFeedback ? "checkmark.circle.fill" : "sparkles.rectangle.stack")
+                        }
+                        .disabled(storage.cacheBytes == 0 && !cleanedFeedback)
+                        Button(role: .destructive) {
+                            confirmsDeleteScans = true
+                        } label: {
+                            Label("Delete all scans", systemImage: "trash")
+                        }
+                        .disabled(store.scans.isEmpty)
+                        Button(role: .destructive) {
+                            confirmsResetAll = true
+                        } label: {
+                            Label("Reset app & erase all data", systemImage: "arrow.counterclockwise")
+                        }
+                    } header: {
+                        Text("Data & storage")
+                    } footer: {
+                        Text("Clean cache removes temporary export files and rebuildable reports. Reset erases all scans, profile info, goals, habits, camera check, and settings.")
+                    }
                     Section {} footer: { Label("Everything is optional and stays on this iPhone, unless you share a report.", systemImage: "lock") }
                 }
             }
@@ -82,6 +124,25 @@ struct PersonView: View {
             guard !isLoaded else { return }
             facts = store.person
             isLoaded = true
+        }
+        .task { storage = await store.storageSummary() }
+        .confirmationDialog("Delete all scans?", isPresented: $confirmsDeleteScans, titleVisibility: .visible) {
+            Button("Delete all scans", role: .destructive) {
+                store.deleteAllScans()
+                Task { storage = await store.storageSummary() }
+            }
+        } message: {
+            Text("Permanently removes all 3D scans, photos, and your active goal. Your profile, camera check, and habits stay.")
+        }
+        .confirmationDialog("Reset app & erase all data?", isPresented: $confirmsResetAll, titleVisibility: .visible) {
+            Button("Erase all data", role: .destructive) {
+                store.resetAllData()
+                facts = PersonFacts()
+                isHeightValid = true
+                dismiss()
+            }
+        } message: {
+            Text("Permanently deletes all scans, photos, profile details, goals, daily habits, camera scale check, and saved preferences from this iPhone. This cannot be undone.")
         }
         .interactiveDismissDisabled(isLoaded && facts != store.person)
     }

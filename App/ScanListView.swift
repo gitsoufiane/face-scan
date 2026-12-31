@@ -65,6 +65,9 @@ struct ScanListView: View {
                 device.isScanning = isCapturing
                 if !isCapturing { Task { await device.update() } }
             }
+            .onChange(of: store.scans.isEmpty) {
+                if store.scans.isEmpty { path = [] }
+            }
             .fullScreenCover(isPresented: $isCapturing, onDismiss: askForDetails) {
                 CaptureView {
                     path = [.model($0, nil)]

@@ -135,6 +135,7 @@ struct DeviceView: View {
             }
             .navigationTitle("This iPhone")
             .toolbar { Button("Done") { dismiss() } }
+            .onAppear { card = CardCheck.saved }
             .sheet(isPresented: $showsCard, onDismiss: { card = CardCheck.saved }) { CardCheckView() }
         }
     }

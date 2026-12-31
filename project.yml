@@ -1,0 +1,41 @@
+name: FaceScan
+options:
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  FaceCore:
+    path: .
+targets:
+  FaceScan:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: FaceCore
+    info:
+      path: App/Info.plist
+      properties:
+        # Without this key, iOS limits an iPhone app to 60 images per second.
+        CADisableMinimumFrameDurationOnPhone: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.soufiane.facescan
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Face Scan
+        INFOPLIST_KEY_NSCameraUsageDescription: The Face ID depth camera measures the shape of your face. Scans stay on this iPhone.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 66U22C76TJ
+schemes:
+  FaceScan:
+    build:
+      targets:
+        FaceScan: all
+    run:
+      config: Release

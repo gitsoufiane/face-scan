@@ -29,6 +29,8 @@ struct ScanInfo: Codable, Identifiable, Hashable {
     var weight: Double?
     /// Raw values of `ScanCondition`. Text, so that a name from another app version never makes the scan unreadable.
     var conditions: [String]?
+    /// Room lighting measured during capture so visual skin comparisons stay fair.
+    var light: ScanLight?
 
     var knownConditions: [ScanCondition] { (conditions ?? []).compactMap(ScanCondition.init) }
     var hasDetails: Bool { weight != nil || note != nil || !knownConditions.isEmpty }
@@ -183,6 +185,7 @@ final class ScanStore {
         info.isStraight = scan.isStraight
         info.hasSkinMask = scan.hasSkinMask
         info.hasRealSides = true
+        info.light = scan.light
         let final = info, mesh = meshURL(info.id), infoFile = infoURL(info.id), folder = pictures(info)
         do {
             try await Task.detached(priority: .userInitiated) {
@@ -359,6 +362,21 @@ final class ScanStore {
     func photo(_ index: Int, of scan: ScanInfo) async throws -> CGImage {
         let folder = pictures(scan)
         return try await Task.detached(priority: .userInitiated) { try folder.readPhoto(index) }.value
+    }
+
+    /// Returns saved capture lighting merged with front-photo brightness/warmth so new and older scans compare fairly.
+    func light(for scan: ScanInfo) async -> ScanLight? {
+        let saved = scan.light
+        guard scan.hasPhotos else { return saved }
+        if saved?.hasPhotoData == true { return saved }
+        let folder = pictures(scan)
+        let sampled = await Task.detached(priority: .utility) { () -> ScanLight? in
+            guard let cameras = try? folder.readCameras(),
+                  let index = FrontPhoto.index(in: cameras),
+                  let image = try? folder.readPhoto(index) else { return nil }
+            return ScanLight.fromPhoto(image)
+        }.value
+        return saved?.merging(sampled) ?? sampled
     }
 
     private static let exports = URL.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory)

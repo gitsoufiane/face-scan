@@ -64,6 +64,8 @@ public struct AIBrief: Codable, Sendable, Equatable {
     public let weightRange: String?
     public let conditions: [String]
     public let focuses: [String]
+    public let healthScore: Int?
+    public let activeHabits: [String]
     public let faceShape: ShapeSummary?
     public let measurements: [MeasurementEntry]
     public let notableBalance: [BalanceEntry]
@@ -76,6 +78,7 @@ public struct AIBrief: Codable, Sendable, Equatable {
     public init(date: Date, scansInSession: Int, estimates: [MeasurementKind: Estimate],
                 referencePeople: ReferencePeople = .everyone, person: PersonFacts = PersonFacts(),
                 weight: Double? = nil, conditions: [ScanCondition] = [], focuses: Set<PlanFocus> = [],
+                healthScore: Int? = nil, activeHabits: Set<CareHabit> = [],
                 form: FaceForm? = nil, glassesFit: GlassesFit? = nil, hairBase: HairBase? = nil,
                 cardCheck: CardCheck? = nil, earlierDate: Date? = nil,
                 earlierEstimates: [MeasurementKind: Estimate]? = nil, chosenGoalKind: MeasurementKind? = nil,
@@ -99,6 +102,8 @@ public struct AIBrief: Codable, Sendable, Equatable {
         }
         self.conditions = conditions.map(\.rawValue)
         self.focuses = PlanFocus.allCases.filter(focuses.contains).map(\.rawValue)
+        self.healthScore = healthScore
+        self.activeHabits = CareHabit.allCases.filter(activeHabits.contains).map(\.title)
 
         faceShape = form.map { item in
             let match = item.match
@@ -207,6 +212,8 @@ public struct AIBrief: Codable, Sendable, Equatable {
         if let ageYears { lines.append("Age: ~\(ageYears) years.") }
         if let weightRange { lines.append("Weight category: \(weightRange).") }
         if !focuses.isEmpty { lines.append("User focus areas: \(focuses.joined(separator: ", ")).") }
+        if let healthScore { lines.append("Health & care habit score: \(healthScore)/100 (habits + scan accuracy, not bone structure).") }
+        if !activeHabits.isEmpty { lines.append("Active habits: \(activeHabits.joined(separator: ", ")).") }
         if !conditions.isEmpty { lines.append("Scan day conditions: \(conditions.joined(separator: ", ")).") }
         if let faceShape {
             let clarity = faceShape.isClear ? "closest to \(faceShape.closest)" : "between \(faceShape.closest) and \(faceShape.secondClosest)"

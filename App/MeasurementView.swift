@@ -37,6 +37,18 @@ struct MeasurementView: View {
                             Text("± \(kind.text(estimate.margin, signed: false))").font(.title3.monospacedDigit()).foregroundStyle(.secondary)
                         }
                         Text(estimate.count == 1 ? "From 1 scan" : "Average of \(estimate.count) scans").font(.subheadline).foregroundStyle(.secondary)
+                        Label(
+                            kind.mutability.rawValue,
+                            systemImage: kind.mutability == .softTissue ? "arrow.triangle.2.circlepath" : "lock.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(kind.mutability == .softTissue ? Color.accentColor : Color.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            kind.mutability == .softTissue ? Color.accentColor.opacity(0.12) : Color(.tertiarySystemFill),
+                            in: .capsule
+                        )
                     } else {
                         Text("Not measured in this session").font(.headline)
                     }
@@ -48,6 +60,18 @@ struct MeasurementView: View {
                         Picker("Compare with", selection: $people) { ForEach(ReferencePeople.allCases) { Text($0.rawValue).tag($0) } }
                             .pickerStyle(.segmented)
                         NavigationLink("About this comparison") { StandardView() }.font(.footnote.bold())
+                    }
+                } else if isCompared, let estimate, let ref = kind.clinicalReference {
+                    Card(title: ref.title) {
+                        RangeBar(kind: kind, estimate: estimate, range: ref.range, showsNumbers: true)
+                        Text(ref.note).font(.subheadline).foregroundStyle(.secondary)
+                        HStack {
+                            if let url = URL(string: ref.sourceURL) {
+                                Link(ref.sourceName, destination: url).font(.footnote.bold())
+                            }
+                            Spacer()
+                            NavigationLink("About comparisons") { StandardView() }.font(.footnote.bold())
+                        }
                     }
                 }
                 Card(title: "What it means") {

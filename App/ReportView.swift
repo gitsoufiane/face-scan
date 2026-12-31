@@ -134,6 +134,8 @@ struct ReportView: View {
                 Text("A gray band holds the middle 95 of 100 adults (18 to 40 years, European ancestry). It is not a goal." + (comparison == .olderThanDatabase ? " Your usual range can be different for your age." : ""))
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            Text("Rows marked Changeable can shift with weight, sleep, salt, or swelling. Unmarked rows are fixed bone structure for reference only.")
+                .font(.footnote).foregroundStyle(.secondary)
             NavigationLink("About this comparison") { StandardView() }.font(.footnote.bold())
         }
         ForEach([MeasurementGroup.eyes, .nose, .mouth]) { group in
@@ -352,8 +354,16 @@ struct ReportView: View {
 
     private func row(_ kind: MeasurementKind) -> some View {
         VStack(spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(kind.name)
+                if kind.mutability == .softTissue {
+                    Text(kind.mutability.shortLabel)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.tint.opacity(0.12), in: .capsule)
+                }
                 Spacer(minLength: 8)
                 if let estimate = estimates[kind] {
                     Text(kind.text(estimate.value)).font(.body.monospacedDigit().bold())
@@ -433,10 +443,19 @@ struct StandardView: View {
                     Text("With 7 sizes, it is common to have one outside the band. This is not a problem by itself.")
                     Text("The database sets its points by hand, and the app finds them automatically. This can add a difference of some millimetres.")
                 }
+                Card(title: "Fixed vs. changeable") {
+                    Text("Most facial measurements are fixed bone structure in adults. Daily habits cannot change eye spacing, nose length, or jaw bone.")
+                    Text("Only soft-tissue widths (cheeks and jaw level) and side balance can realistically shift with healthy weight, sleep, salt intake, or swelling. Lower-face fullness relative to cheeks tracks healthy BMI across studies (Coetzee, 2010).")
+                    Text("Profile angle and lip position also show published orthodontic reference averages for young European-American adults. These are clinical reference averages, not universal beauty targets — fuller lips and varied profiles are completely normal across ancestries.")
+                }
                 Card(title: "Sources") {
                     Link("3D Facial Norms, FaceBase", destination: URL(string: "https://www.facebase.org/resources/human/facial_norms/")!)
                     Link("The study behind it (Weinberg, 2016)", destination: URL(string: "https://doi.org/10.1597/15-199")!)
-                    Link("Chin shift that people notice", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/32304663/")!)
+                    Link("Chin shift that people notice (Dong, 2020)", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/32304663/")!)
+                    Link("Facial fullness & BMI (Coetzee, 2010)", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/20301846/")!)
+                    Link("Soft-tissue profile reference (Legan & Burstone, 1980)", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/6932485/")!)
+                    Link("Esthetic lip line reference (Ricketts, 1968)", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/5238879/")!)
+                    Link("Facial ratios & averageness (Pallett, 2010)", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/19896961/")!)
                 }
             }
             .padding(16)

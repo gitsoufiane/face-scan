@@ -66,9 +66,13 @@ extension GuideTopic {
                 steps: ["Open the face report and choose Sizes.", "Look at the two percentages under Face size.", "For glasses, open Glasses fit on the first screen."],
                 limits: "Names such as oval or round have no fixed limits. Glasses fit shows the closest name, for style guides only, and you can change it. Researchers have fixed limits for wide and long faces, but they measure between points on the bone that the camera cannot see.",
                 advice: [Advice(text: "Choose glasses by fit first: the bridge must sit on the nose without pressure, and the frame should be about as wide as your face.", evidence: .practical),
+                         Advice(text: "There is no proven 'Golden Ratio' (1.618) or 1–10 beauty formula. Studies show perceived health responds most to controllable factors: even skin tone, daily sun protection, colorful fruits and vegetables (carotenoids), and healthy weight.", evidence: .studied),
                          Advice(text: "Sellers often advise contrast: angular frames for a round face, round frames for an angular face. This is a style rule, and no study was found that tests it. Guides also disagree with each other. See what each one says in Glasses fit.", evidence: .unproven)],
                 doctor: nil,
-                sources: [("How researchers name face shapes", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6582008"), ("Frame size and fit", "https://www.allaboutvision.com/eyewear/eyeglasses/fit/right-frames-size/")],
+                sources: [("How researchers name face shapes", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6582008"),
+                          ("Facial ratios & averageness (Pallett, 2010)", "https://pubmed.ncbi.nlm.nih.gov/19896961/"),
+                          ("Fruit & veg skin tone (Whitehead, 2012)", "https://pubmed.ncbi.nlm.nih.gov/22412966/"),
+                          ("Frame size and fit", "https://www.allaboutvision.com/eyewear/eyeglasses/fit/right-frames-size/")],
                 mode: nil)
         case .shape:
             GuideContent(

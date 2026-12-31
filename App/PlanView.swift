@@ -9,13 +9,17 @@ struct PlanView: View {
     @Environment(ScanStore.self) private var store
     @AppStorage("referencePeople") private var people = ReferencePeople.everyone
     @AppStorage("planFocuses") private var savedFocuses = ""
+    @AppStorage("careHabits") private var savedHabits = ""
 
     @State private var area = PlanArea.skin
+    @State private var showsHabits = false
     @State private var estimates: [MeasurementKind: Estimate] = [:]
     @State private var earlierSession: ScanSession?
     @State private var earlierEstimates: [MeasurementKind: Estimate]?
     @State private var glassesFit: GlassesFit?
     @State private var hairBase: HairBase?
+    @State private var scanLight: ScanLight?
+    @State private var earlierLight: ScanLight?
     @State private var isLoaded = false
     @State private var loadError: String?
 
@@ -40,11 +44,45 @@ struct PlanView: View {
         let beard: BeardStyle?
     }
 
-    private var session: ScanSession { store.session(of: scan) }
+    private var currentScan: ScanInfo { store.scans.first { $0.id == scan.id } ?? scan }
+    private var session: ScanSession { store.session(of: currentScan) }
     private var year: Int { Calendar.current.component(.year, from: session.date) }
 
     private var focuses: Set<PlanFocus> {
         Set(savedFocuses.split(separator: ",").compactMap { PlanFocus(rawValue: String($0)) })
+    }
+
+    private var habits: Set<CareHabit> { CareHabit.decode(savedHabits) }
+
+    private func toggleHabit(_ habit: CareHabit) {
+        var next = habits
+        if next.contains(habit) { next.remove(habit) } else { next.insert(habit) }
+        savedHabits = CareHabit.encode(next)
+    }
+
+    private var healthScore: HealthScore {
+        let hasConsistentLightOrFollowUp: Bool = {
+            if let earlierSession {
+                let comp = ScanLight.compare(
+                    newer: scanLight ?? currentScan.light,
+                    older: earlierLight ?? earlierSession.scans.first?.light,
+                    newerDate: session.date,
+                    olderDate: earlierSession.date
+                )
+                return comp.match == .good
+            }
+            if let advice = ScanLight.evaluate(scanLight ?? currentScan.light) {
+                return advice.isGood
+            }
+            return false
+        }()
+        return HealthScore(
+            habits: habits,
+            hasCardCheck: CardCheck.saved != nil,
+            scansInSession: session.scans.count,
+            hasConsistentLightOrFollowUp: hasConsistentLightOrFollowUp,
+            hasPhotos: currentScan.hasPhotos
+        )
     }
 
     private func toggle(_ focus: PlanFocus) {
@@ -75,6 +113,8 @@ struct PlanView: View {
             weight: session.weight ?? store.scans.lazy.compactMap(\.weight).first,
             conditions: Array(session.conditions),
             focuses: focuses,
+            healthScore: healthScore.total,
+            activeHabits: habits,
             form: glassesFit?.form,
             glassesFit: glassesFit,
             hairBase: hairBase,
@@ -121,6 +161,9 @@ struct PlanView: View {
             askError = nil
             updateExportFiles()
         }
+        .onChange(of: savedHabits) {
+            updateExportFiles()
+        }
         .fullScreenCover(item: $hairTryChoice) { item in
             HairView(scan: scan, initialStyle: item.style, initialBeard: item.beard)
         }
@@ -130,6 +173,7 @@ struct PlanView: View {
         ScrollView {
             VStack(spacing: 16) {
                 focusChips
+                healthScoreCard
                 aiCoachCard
                 Picker("Area", selection: $area) {
                     ForEach(PlanArea.allCases) { Text($0.rawValue).tag($0) }
@@ -147,6 +191,98 @@ struct PlanView: View {
         }
         .background(Color(.systemBackground))
         .sensoryFeedback(.selection, trigger: area)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: savedHabits)
+    }
+
+    private var healthScoreCard: some View {
+        let score = healthScore
+        let ringColor: Color = score.total >= 80 ? .green : score.total >= 50 ? .accentColor : .orange
+        return Card {
+            HStack(spacing: 14) {
+                Gauge(value: Double(score.total), in: 0...Double(score.maxTotal)) {
+                    Text("Score")
+                } currentValueLabel: {
+                    Text("\(score.total)").font(.system(.title3, design: .rounded).bold().monospacedDigit())
+                }
+                .gaugeStyle(.accessoryCircularCapacity)
+                .tint(ringColor)
+                .frame(width: 58, height: 58)
+                .accessibilityLabel("Health and care score: \(score.total) out of \(score.maxTotal)")
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Health & care score").font(.headline)
+                    Text(score.summaryLabel).font(.subheadline)
+                    Text("Care \(score.carePoints)/\(score.maxCarePoints) · Scan accuracy \(score.accuracyPoints)/\(score.maxAccuracyPoints)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            Text("Measures daily habits and scan reliability you control — never bone shape.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if let boost = score.nextBoost {
+                Label(boost, systemImage: "arrow.up.circle.fill")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.tint)
+            }
+            DisclosureGroup("Track habits & scan checks", isExpanded: $showsHabits) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Divider()
+                    Text("Daily habits (tap what you do consistently)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    ForEach(CareHabit.allCases) { habit in
+                        let checked = habits.contains(habit)
+                        Button { toggleHabit(habit) } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(checked ? .green : .secondary)
+                                    .frame(width: 24)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(habit.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                                    Text(habit.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 8)
+                                Text("+\(habit.points)")
+                                    .font(.caption.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle(checked ? .green : .secondary)
+                            }
+                            .padding(.vertical, 4)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(checked ? .isSelected : [])
+                    }
+                    Divider()
+                    Text("Scan accuracy (automatic)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    ForEach(score.accuracyItems) { item in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle.dashed")
+                                .font(.body)
+                                .foregroundStyle(item.isComplete ? .green : .secondary)
+                                .frame(width: 24)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title).font(.subheadline.weight(.medium))
+                                Text(item.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 8)
+                            Text("\(item.earned)/\(item.possible)")
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(item.isComplete ? .green : .secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+                .padding(.top, 8)
+            }
+            .font(.subheadline.weight(.semibold))
+        }
     }
 
     private var focusChips: some View {
@@ -394,16 +530,18 @@ struct PlanView: View {
         guard !isLoaded else { return }
         do {
             estimates = try await store.estimates(for: session)
-            if let earlier = store.sessions.first(where: { $0.date < session.date && $0.scans[0].isMeasured(like: scan) }) {
+            scanLight = await store.light(for: currentScan)
+            if let earlier = store.sessions.first(where: { $0.date < session.date && $0.scans[0].isMeasured(like: currentScan) }) {
                 let earlierValues = try? await store.estimates(for: earlier)
                 if let earlierValues, !earlierValues.isEmpty {
                     earlierSession = earlier
                     earlierEstimates = earlierValues
+                    if let refScan = earlier.scans.first { earlierLight = await store.light(for: refScan) }
                 }
             }
-            glassesFit = try? await store.glassesFit(for: scan)
-            if scan.hasHead == true {
-                hairBase = try? await store.hairStudio(for: scan)?.base
+            glassesFit = try? await store.glassesFit(for: currentScan)
+            if currentScan.hasHead == true {
+                hairBase = try? await store.hairStudio(for: currentScan)?.base
             }
             updateExportFiles()
             isLoaded = true

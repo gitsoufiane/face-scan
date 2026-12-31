@@ -18,6 +18,7 @@ struct CompareView: View {
     @State private var oldMesh: FaceMesh?
     @State private var newPhoto: ModelSurface?
     @State private var oldPhoto: ModelSurface?
+    @State private var lightComparison: ScanLight.Comparison?
     @State private var changeSurface: ModelSurface?
     @State private var regions: [RegionChange] = []
     @State private var mode = Mode.shape
@@ -59,6 +60,30 @@ struct CompareView: View {
             if !newer.isMeasured(like: older) {
                 Label("An earlier version of the app made one of these scans. A small part of the difference can come from that.", systemImage: "exclamationmark.triangle")
                     .font(.footnote).foregroundStyle(.orange).padding(.horizontal)
+            }
+            if mode == .photo, let lightComparison {
+                let color: Color = switch lightComparison.match {
+                case .good: .green
+                case .caution: .secondary
+                case .mismatch: .orange
+                }
+                let symbol = switch lightComparison.match {
+                case .good: "sun.max.fill"
+                case .caution: "info.circle.fill"
+                case .mismatch: "exclamationmark.triangle.fill"
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: symbol).foregroundStyle(color)
+                    Text("**\(lightComparison.headline).** \(lightComparison.detail)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14))
+                .padding(.horizontal)
             }
             if mode == .change { change(new) } else { slider(new, old) }
         }
@@ -139,6 +164,9 @@ struct CompareView: View {
             if hasPhotos {
                 newPhoto = try await store.photoSurface(for: newer)
                 oldPhoto = try await store.photoSurface(for: older)
+                let newLight = await store.light(for: newer)
+                let oldLight = await store.light(for: older)
+                lightComparison = ScanLight.compare(newer: newLight, older: oldLight, newerDate: newer.date, olderDate: older.date)
             }
         } catch {
             if newMesh == nil { message = error.localizedDescription } else { store.errorMessage = error.localizedDescription }

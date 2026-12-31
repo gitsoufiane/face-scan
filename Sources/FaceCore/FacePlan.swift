@@ -139,6 +139,13 @@ public struct FacePlan: Sendable, Equatable {
                 sourceURL: "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/healthier-looking-skin"
             ))
         }
+        list.append(PlanStep(
+            id: "skin-diet", area: .skin, title: "Eat colorful fruits & vegetables daily",
+            detail: "Adding about 3 extra portions of colorful produce daily (carotenoids) visibly warmed skin tone toward a healthier look in 6 weeks (35-adult St Andrews study).",
+            schedule: "Daily", evidence: .proven,
+            sourceName: "Fruit & veg skin tone (Whitehead, 2012)",
+            sourceURL: "https://pubmed.ncbi.nlm.nih.gov/22412966/"
+        ))
         return list
     }
 

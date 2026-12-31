@@ -8,6 +8,8 @@ struct CaptureGuide<Preview: View>: View {
     let isCapturing: Bool
     /// The images are taken, but the area needs a stronger turn.
     let needsMoreAngle: Bool
+    /// Saved lighting from the most recent scan, used to keep skin lighting consistent.
+    var previousLight: ScanLight? = nil
     /// Share of a position that is done, from 0 to 1.
     let fraction: (HeadPosition) -> Double
     @ViewBuilder let preview: Preview
@@ -34,6 +36,15 @@ struct CaptureGuide<Preview: View>: View {
 
             distanceBar
             checks
+            if guidance.faceVisible, guidance.lightLumens != nil || guidance.lightKelvin != nil {
+                let match = ScanLight.liveMatch(currentKelvin: guidance.lightKelvin, currentLumens: guidance.lightLumens, previous: previousLight)
+                Label(match.text, systemImage: match.isGood ? "sun.max.fill" : "exclamationmark.triangle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(match.isGood ? .green : .orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.white.opacity(0.08), in: .capsule)
+            }
             Spacer(minLength: 0)
         }
         .padding()

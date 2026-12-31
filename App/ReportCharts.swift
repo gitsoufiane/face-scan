@@ -115,6 +115,10 @@ struct ProportionRows: View {
             LabeledContent("Height compared with width") { Text(percent(proportion.height)).monospacedDigit().bold() }
             if let lower = proportion.lowerWidth {
                 LabeledContent("Mouth level compared with cheeks") { Text(percent(lower)).monospacedDigit().bold() }
+                Text("Tracks lower-face fullness over time (Coetzee, 2010). Compare only with your own earlier scans at the same time of day.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .foregroundStyle(.primary)

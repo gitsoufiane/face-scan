@@ -16,6 +16,69 @@ public enum MeasurementKind: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var isAngle: Bool { [.leftEyeTilt, .rightEyeTilt, .noseBridgeAngle, .profileAngle].contains(self) }
 
+    /// Whether lifestyle habits (weight, sleep, salt, swelling) can realistically shift this measurement in adults.
+    public enum Mutability: String, Codable, Sendable, Equatable {
+        case softTissue = "Can shift with habits"
+        case fixedStructure = "Fixed structure"
+
+        public var shortLabel: String {
+            switch self {
+            case .softTissue: "Changeable"
+            case .fixedStructure: "Fixed"
+            }
+        }
+    }
+
+    public var mutability: Mutability {
+        switch self {
+        case .faceWidth, .jawWidth, .underEyeBalance, .cheekBalance, .jawBalance:
+            .softTissue
+        default:
+            .fixedStructure
+        }
+    }
+
+    /// Published orthodontic soft-tissue reference average measured between the exact same points.
+    /// Provided strictly for clinical context, never as a universal beauty goal.
+    public struct ClinicalReference: Sendable, Equatable {
+        public let title: String
+        public let range: ClosedRange<Float>
+        public let note: String
+        public let sourceName: String
+        public let sourceURL: String
+    }
+
+    public var clinicalReference: ClinicalReference? {
+        switch self {
+        case .profileAngle:
+            ClinicalReference(
+                title: "Orthodontic profile reference",
+                range: 164...172,
+                note: "Soft-tissue convexity average (168° ± 4°) in young European-American adults. Reference average only, not a beauty goal.",
+                sourceName: "Legan & Burstone, 1980",
+                sourceURL: "https://pubmed.ncbi.nlm.nih.gov/6932485/"
+            )
+        case .upperLip:
+            ClinicalReference(
+                title: "Ricketts E-line reference",
+                range: -0.006 ... -0.002,
+                note: "European-American adult average (−4 ± 2 mm behind the nose-to-chin line). Fuller lips are completely normal across many ancestries.",
+                sourceName: "Ricketts, 1968",
+                sourceURL: "https://pubmed.ncbi.nlm.nih.gov/5238879/"
+            )
+        case .lowerLip:
+            ClinicalReference(
+                title: "Ricketts E-line reference",
+                range: -0.004 ... 0.0,
+                note: "European-American adult average (−2 ± 2 mm behind the nose-to-chin line). Fuller lips are completely normal across many ancestries.",
+                sourceName: "Ricketts, 1968",
+                sourceURL: "https://pubmed.ncbi.nlm.nih.gov/5238879/"
+            )
+        default:
+            nil
+        }
+    }
+
     public var group: MeasurementGroup {
         switch self {
         case .faceHeight, .lowerFace, .faceWidth, .jawWidth: .face

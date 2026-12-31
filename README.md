@@ -9,7 +9,7 @@
 [![iOS 18+](https://img.shields.io/badge/iOS-18%2B-0f172a?style=flat-square&logo=apple)](project.yml)
 [![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20SwiftPM-f05138?style=flat-square&logo=swift&logoColor=white)](Package.swift)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-10b981?style=flat-square)](Package.swift)
-[![Tests](https://img.shields.io/badge/tests-136%20passing-3b82f6?style=flat-square)](Tests/FaceCoreTests)
+[![Tests](https://img.shields.io/badge/tests-139%20passing-3b82f6?style=flat-square)](Tests/FaceCoreTests)
 [![On-Device](https://img.shields.io/badge/privacy-100%25%20on--device-06b6d4?style=flat-square)](#privacy)
 
 <br />
@@ -26,7 +26,9 @@ Face Scan turns your iPhone's TrueDepth camera into a millimeter-scale 3D face a
 
 - **3D TrueDepth Reconstruction** — Fuses depth frames into a clean 3D face and head mesh with live coverage guidance, lens-distortion correction, and multi-angle texture projection.
 - **Bank Card Scale Check** — Calibrates and verifies your iPhone's depth camera accuracy against an ISO/IEC 7810 ID-1 bank card (85.60 × 53.98 mm).
-- **Measurements & Change Tracking** — Reports millimeter widths, angles, side-to-side balance, and 95% repeatability margins. Tracks real multi-week changes while filtering out single-scan noise and morning fluid shifts.
+- **Measurements, Fixed vs. Changeable & Clinical References** — Reports millimeter widths, angles, side-to-side balance, and 95% repeatability margins. Tags each measurement as **Fixed structure** vs. **Changeable** soft tissue, includes orthodontic soft-tissue reference averages (Legan & Burstone, Ricketts E-line) clearly marked as reference averages rather than beauty goals, and tracks real multi-week changes while filtering out single-scan noise.
+- **Health & Care Score (0–100, 100% Improvable)** — Tracks controllable daily care habits (SPF 30+, colorful produce for carotenoid skin glow, barrier care, sleep/salt, gentle hair care) plus scan accuracy (bank-card check, 3-scan average, consistent light) — zero points from genetics or bone structure.
+- **Standardized Lighting Check** — Evaluates live room brightness and color temperature against your previous scan during capture, and checks lighting + time-of-day consistency when comparing before/after skin photos.
 - **3D Glasses & VR Fit** — Measures temple width, nose bridge, ear depth, recommended frame width, and an eye-center spacing estimate (clearly marked as an estimate, not an optician's clinical PD), with interactive 3D frame try-on.
 - **3D Hair & Beard Preview** — Estimates top hair thickness and lets you preview haircut lengths, clipper guards, and beard styles directly on your 3D head.
 - **Evidence-Based Personal Plan** — Practical Skin, Face, Hair, and Skip guidance citing clinical trials and dermatology sources (AAD, NHS, Cleveland Clinic, PubMed). Separates proven science from barber style tips, filters out unproven trends (mewing, jaw-chewing gum, face yoga, harsh skin bleach), and blocks slimming advice for underweight or underage profiles.
@@ -65,13 +67,13 @@ flowchart LR
 
 ## Testing
 
-The entire geometry, measurement, calibration, hair, glasses, plan, and AI prompt engine lives in the pure-Swift `FaceCore` package and runs directly on macOS:
+The entire geometry, measurement, calibration, hair, glasses, plan, health score, lighting, and AI prompt engine lives in the pure-Swift `FaceCore` package and runs directly on macOS:
 
 ```bash
 swift test
 ```
 
-For release-mode verification of all 136 tests across 16 suites:
+For release-mode verification of all 139 tests across 16 suites:
 
 ```bash
 swift test -c release
@@ -83,7 +85,7 @@ swift test -c release
 face-scan/
 ├── App/                  # SwiftUI views, ARKit capture, SceneKit 3D previews, OnDeviceCoach
 ├── Sources/FaceCore/     # Pure-Swift 3D reconstruction, measurements, glasses/hair, FacePlan, AIBrief
-├── Tests/FaceCoreTests/  # 136 Swift Testing unit tests across 16 suites
+├── Tests/FaceCoreTests/  # 139 Swift Testing unit tests across 16 suites
 ├── assets/               # README icon and hero visual
 ├── Package.swift         # FaceCore SwiftPM manifest (zero external dependencies)
 └── project.yml           # XcodeGen specification for FaceScan.app

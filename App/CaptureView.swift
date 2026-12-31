@@ -145,7 +145,7 @@ struct CaptureView: View {
 
     private var scanning: some View {
         CaptureGuide(guidance: session.guidance, current: session.current, isCapturing: session.isCapturing,
-                     needsMoreAngle: session.needsMoreAngle, fraction: session.fraction) {
+                     needsMoreAngle: session.needsMoreAngle, previousLight: store.scans.first?.light, fraction: session.fraction) {
             CameraPreview(session: session.arSession)
         }
     }

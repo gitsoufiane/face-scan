@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import FaceCore
@@ -190,5 +191,106 @@ struct PlanAndAIBriefTests {
         let refused = "I'm sorry, I can't answer questions about skipping unproven methods."
         #expect(CoachPrompt.isSoftRefusal(refused))
         #expect(CoachPrompt.parseSummary(refused, fallback: fallback) == nil)
+    }
+
+    @Test func measurementMutabilityAndClinicalReferencesAreConsistent() throws {
+        let changeable = MeasurementKind.allCases.filter { $0.mutability == .softTissue }
+        #expect(Set(changeable) == [.faceWidth, .jawWidth, .underEyeBalance, .cheekBalance, .jawBalance])
+        #expect(MeasurementKind.eyeDistance.mutability == .fixedStructure)
+        #expect(MeasurementKind.profileAngle.mutability == .fixedStructure)
+        #expect(MeasurementKind.chinShift.mutability == .fixedStructure)
+
+        let profileRef = try #require(MeasurementKind.profileAngle.clinicalReference)
+        #expect(profileRef.range == 164...172)
+        #expect(URL(string: profileRef.sourceURL)?.scheme == "https")
+
+        let upperRef = try #require(MeasurementKind.upperLip.clinicalReference)
+        let lowerRef = try #require(MeasurementKind.lowerLip.clinicalReference)
+        #expect(upperRef.range.lowerBound < lowerRef.range.lowerBound)
+        #expect(upperRef.sourceURL == "https://pubmed.ncbi.nlm.nih.gov/5238879/")
+        #expect(lowerRef.sourceURL == "https://pubmed.ncbi.nlm.nih.gov/5238879/")
+    }
+
+    @Test func healthScoreSumsTo100AndRecommendsHighestNextBoost() throws {
+        let empty = HealthScore(habits: [], hasCardCheck: false, scansInSession: 1, hasConsistentLightOrFollowUp: false, hasPhotos: false)
+        #expect(empty.maxTotal == 100)
+        #expect(empty.maxCarePoints == 70)
+        #expect(empty.maxAccuracyPoints == 30)
+        #expect(empty.total == 0)
+        #expect(empty.nextBoost?.contains("SPF") == true)
+
+        let encoded = CareHabit.encode([.spf, .produce])
+        #expect(CareHabit.decode(encoded) == [.spf, .produce])
+
+        let partial = HealthScore(habits: [.spf, .produce], hasCardCheck: true, scansInSession: 2, hasConsistentLightOrFollowUp: false, hasPhotos: true)
+        #expect(partial.carePoints == 35)
+        #expect(partial.accuracyPoints == 20)
+        #expect(partial.total == 55)
+
+        let full = HealthScore(habits: Set(CareHabit.allCases), hasCardCheck: true, scansInSession: 3, hasConsistentLightOrFollowUp: true, hasPhotos: true)
+        #expect(full.total == 100)
+        #expect(full.nextBoost == nil)
+
+        // Verify Whitehead 2012 dietary skin step is present in FacePlan and healthScore flows into AIBrief.
+        let plan = FacePlan(estimates: try sampleEstimates(), form: nil)
+        #expect(plan.steps(in: .skin).contains { $0.id == "skin-diet" && $0.sourceURL?.contains("22412966") == true })
+
+        let brief = AIBrief(date: .now, scansInSession: 3, estimates: try sampleEstimates(), healthScore: partial.total, activeHabits: [.spf, .produce])
+        #expect(brief.healthScore == 55)
+        #expect(brief.compactContext().contains("55/100"))
+    }
+
+    @Test func scanLightEvaluatesComparesAndSamplesPhotos() throws {
+        #expect(ScanLight.evaluate(kelvin: 5500, lumens: 900) == .good)
+        #expect(ScanLight.evaluate(kelvin: 5500, lumens: 200) == .dim)
+        #expect(ScanLight.evaluate(kelvin: 2700, lumens: 800) == .veryWarm)
+        #expect(ScanLight.evaluate(kelvin: 8000, lumens: 800) == .veryCool)
+
+        let prior = ScanLight(kelvin: 5200, lumens: 900)
+        #expect(ScanLight.liveMatch(currentKelvin: 5400, currentLumens: 950, previous: prior).isGood)
+        #expect(!ScanLight.liveMatch(currentKelvin: 3900, currentLumens: 900, previous: prior).isGood)
+
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let late = try #require(utc.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 23, minute: 0)))
+        let early = try #require(utc.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 1, minute: 0)))
+        #expect(abs(ScanLight.clockHoursApart(late, early, calendar: utc) - 2.0) < 0.01)
+
+        let goodComp = ScanLight.compare(newer: ScanLight(kelvin: 5300, lumens: 920), older: prior, newerDate: early, olderDate: late, calendar: utc)
+        #expect(goodComp.match == .good)
+
+        let badComp = ScanLight.compare(newer: ScanLight(kelvin: 3200, lumens: 900), older: prior, newerDate: early, olderDate: late, calendar: utc)
+        #expect(badComp.match == .mismatch)
+
+        // Synthetic solid-color photo sampling (warm vs cool)
+        func makeSolid(r: UInt8, g: UInt8, b: UInt8) throws -> CGImage {
+            let size = 64
+            var bytes = [UInt8](repeating: 255, count: size * size * 4)
+            for i in stride(from: 0, to: bytes.count, by: 4) {
+                bytes[i] = r; bytes[i + 1] = g; bytes[i + 2] = b; bytes[i + 3] = 255
+            }
+            let ctx = try #require(CGContext(
+                data: &bytes, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            return try #require(ctx.makeImage())
+        }
+        let warmLight = try #require(ScanLight.fromPhoto(try makeSolid(r: 220, g: 160, b: 100)))
+        let coolLight = try #require(ScanLight.fromPhoto(try makeSolid(r: 120, g: 160, b: 220)))
+        let photoComp = ScanLight.compare(newer: warmLight, older: coolLight, newerDate: early, olderDate: late, calendar: utc)
+        #expect(photoComp.match == .mismatch)
+
+        // Missing or mismatched sensor-vs-photo data must never falsely report `.good`.
+        let missingComp = ScanLight.compare(newer: nil, older: nil, newerDate: early, olderDate: late, calendar: utc)
+        #expect(missingComp.match == .caution)
+        let unmergedMixed = ScanLight.compare(newer: ScanLight(kelvin: 5200, lumens: 900), older: coolLight, newerDate: early, olderDate: late, calendar: utc)
+        #expect(unmergedMixed.match == .caution)
+        let mergedMixed = ScanLight.compare(newer: ScanLight(kelvin: 5200, lumens: 900).merging(warmLight), older: coolLight, newerDate: early, olderDate: late, calendar: utc)
+        #expect(mergedMixed.match == .mismatch)
+
+        #expect(ScanLight.evaluate(nil) == nil)
+        #expect(ScanLight.evaluate(ScanLight()) == nil)
+        #expect(ScanLight.evaluate(ScanLight(photoBrightness: 0.15, photoWarmth: 0.2)) == .dim)
+        #expect(ScanLight.evaluate(ScanLight(photoBrightness: 0.55, photoWarmth: 0.2)) == .good)
     }
 }

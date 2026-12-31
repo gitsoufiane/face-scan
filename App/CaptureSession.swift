@@ -97,6 +97,8 @@ struct Guidance: Equatable, Sendable {
     var isRelaxed = false
     var depthMatches = true
     var mouthOpen = false
+    var lightKelvin: Double?
+    var lightLumens: Double?
     var isDark = false
 
     var distanceIsGood: Bool { Self.goodDistance.contains(distance) }
@@ -139,6 +141,7 @@ final class CaptureSession {
     let portraitCamera = PortraitCamera()
 
     private var frames: [DepthFrame] = []
+    private var lightSamples: [(kelvin: Double, lumens: Double)] = []
     private var isCameraLocked = false
     private var coverage = LiveCoverage()
     private var lens: LensDistortion?
@@ -189,6 +192,7 @@ final class CaptureSession {
         } catch { return fail(error) }
         isPortraitReady = await portraitCamera.prepare()
         frames = []
+        lightSamples = []
         sideFrames = []
         sidePhotos = [:]
         hasFinishedSides = false
@@ -252,6 +256,9 @@ final class CaptureSession {
             guard isOpen(position) else { return }
             coverage.add(directions)
             frames.append(frame)
+            if let k = guidance.lightKelvin, let l = guidance.lightLumens {
+                lightSamples.append((k, l))
+            }
             if !isCameraLocked {
                 isCameraLocked = true
                 CameraLock.hold()
@@ -371,6 +378,12 @@ final class CaptureSession {
             let shapeTime = Date().timeIntervalSince(start)
             phase = .texturing
             let taken = HeadPosition.allCases.compactMap { photos[$0] }
+            let capturedLight: ScanLight? = {
+                guard !lightSamples.isEmpty else { return nil }
+                let ks = lightSamples.map(\.kelvin).sorted()
+                let ls = lightSamples.map(\.lumens).sorted()
+                return ScanLight(kelvin: ks[ks.count / 2], lumens: ls[ls.count / 2])
+            }()
             let (scan, gaps) = await Task.detached(priority: .userInitiated) {
                 let placed = taken.map { photo -> FacePhoto in
                     var photo = frameLens.map(photo.rectified) ?? photo
@@ -389,7 +402,7 @@ final class CaptureSession {
                     photo.cameraToFace = pose
                     return photo.upright()
                 }
-                return (BuiltScan(built, texture, sideViews, isStraight: frameLens != nil, hasSkinMask: mask != nil), built.missingAreas)
+                return (BuiltScan(built, texture, sideViews, isStraight: frameLens != nil, hasSkinMask: mask != nil, light: capturedLight), built.missingAreas)
             }.value
             if CommandLine.arguments.contains("-trace") {
                 let text = String(format: "TRACE BUILD frames %d used %d shape %.1f s, photos %d skin %.1f s, covered %.2f, missing %@, skin mask %@, side images %d used %d, side photos %d, top seen %.2f, back seen %.2f\n", input.count, built.usedFrames,
@@ -449,10 +462,12 @@ struct BuiltScan: Sendable {
     let photos: [FacePhoto]
     let isStraight: Bool
     let hasSkinMask: Bool
+    let light: ScanLight?
 
-    init(_ reconstruction: Reconstruction, _ skin: (texture: FaceTexture, photos: [FacePhoto])?, _ sidePhotos: [FacePhoto] = [], isStraight: Bool, hasSkinMask: Bool = false) {
+    init(_ reconstruction: Reconstruction, _ skin: (texture: FaceTexture, photos: [FacePhoto])?, _ sidePhotos: [FacePhoto] = [], isStraight: Bool, hasSkinMask: Bool = false, light: ScanLight? = nil) {
         self.isStraight = isStraight
         self.hasSkinMask = hasSkinMask
+        self.light = light
         self.reconstruction = reconstruction
         texture = skin?.texture
         photos = skin?.photos ?? []
@@ -592,6 +607,8 @@ final class FrameReader: NSObject, ARSessionDelegate, @unchecked Sendable {
         let tracked = FaceMesh(tracking: face.geometry)
         let original = copy
         let agreement = copy.alignDepth(with: tracked)
+        state.lightKelvin = frame.lightEstimate.map { Double($0.ambientColorTemperature) }
+        state.lightLumens = frame.lightEstimate.map { Double($0.ambientIntensity) }
         state.isDark = (frame.lightEstimate?.ambientIntensity ?? 1000) < 250
         state.depthMatches = agreement.map { $0.spread < 0.006 && abs($0.offset) < 0.03 } ?? false
         trace(original, tracked, state, turnSpeed, frame.timestamp)
